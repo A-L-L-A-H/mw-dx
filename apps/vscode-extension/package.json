@@ -1,0 +1,59 @@
+{
+  "name": "@moonwitness/vscode-antigravity-extension",
+  "displayName": "MoonWitness TaskOS & Board (HTTP-Only)",
+  "description": "HTTP-only VS Code and Antigravity extension for live .plan TaskOS tree and mw-dock Board feed.",
+  "version": "1.0.0-rc.1",
+  "private": false,
+  "type": "module",
+  "engines": {
+    "vscode": "^1.95.0",
+    "node": ">=22.0.0"
+  },
+  "main": "./dist/extension.js",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc -p tsconfig.json"
+  },
+  "activationEvents": [
+    "workspaceContains:.plan",
+    "onView:moonwitness.taskosTree",
+    "onView:moonwitness.boardFeed"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "moonwitness",
+          "title": "MoonWitness",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "moonwitness": [
+        {
+          "id": "moonwitness.taskosTree",
+          "name": "TaskOS Plan Tree"
+        },
+        {
+          "id": "moonwitness.boardFeed",
+          "name": "Board Live Feed"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "moonwitness.refreshTaskosTree",
+        "title": "MoonWitness: Refresh .plan TaskOS Tree"
+      },
+      {
+        "command": "moonwitness.refreshBoardFeed",
+        "title": "MoonWitness: Refresh Board Feed"
+      }
+    ]
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "typescript": "~5.7.3"
+  }
+}

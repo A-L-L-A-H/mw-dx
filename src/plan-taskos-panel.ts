@@ -764,6 +764,21 @@ export async function loadPlanPanel(repoRoot: string, planId: string): Promise<P
     return buildPlanPanelFromV2(manifest, wavePayloads, proofs, manifestPath);
   }
 
+  const rootPlanPath = join(planRoot, "plan.json");
+  try {
+    const rootPlan = await readJsonFileStrict(rootPlanPath);
+    if (!isRecord(rootPlan)) throw new PlanPanelError(rootPlanPath, "invalid-plan", "Root plan must be a JSON object.");
+    const manifest = isRecord(rootPlan.manifest) ? rootPlan.manifest : rootPlan;
+    const embeddedWaves = Array.isArray(rootPlan.waves) ? rootPlan.waves : [];
+    const wavePayloads = embeddedWaves.filter((wave): wave is Record<string, unknown> => isRecord(wave));
+    if (isRecord(manifest) && Array.isArray(manifest.waves)) {
+      return buildPlanPanelFromV2(manifest, wavePayloads, undefined, rootPlanPath);
+    }
+    throw new PlanPanelError(rootPlanPath, "invalid-plan", "Root plan requires a waves array.");
+  } catch (caught) {
+    if (!(caught instanceof PlanPanelError) || caught.reason !== "not-found") throw caught;
+  }
+
   const legacyPath = join(planRoot, `${validId}.md`);
   let markdown: string;
   try {

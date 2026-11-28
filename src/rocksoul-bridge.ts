@@ -42,7 +42,7 @@ export interface FleetSnapshot {
 export interface RiskRequest { action: string; target?: string; context?: JsonObject }
 export interface RiskVerdict { allowed: boolean; score: number; reason?: string }
 export interface WorktreeLease { leaseId: string; path: string; expiresAt: string }
-export interface SandboxExecRequest { command: string; args?: string[]; cwd?: string; timeoutMs?: number }
+export interface SandboxExecRequest { command: string; args?: string[]; cwd?: string; timeoutMs?: number; leaseId?: string; fencingToken?: number }
 export interface SandboxExecResult { exitCode: number; stdout: string; stderr: string }
 export interface McpTool { name: string; description?: string; inputSchema?: JsonObject }
 export interface ChatMessage { role: "system" | "user" | "assistant" | "tool"; content: string }
@@ -113,7 +113,7 @@ export class RocksoulDesktopBridge {
 
   /** Fail-closed: a verdict must be an explicit boolean `allowed`, else error. */
   async evaluateRisk(input: RiskRequest): Promise<RiskVerdict> {
-    const raw = await this.request("rid", "/v1/risk/evaluate", "POST", input);
+    const raw = await this.request("core", "/v1/risk/evaluate", "POST", input);
     if (typeof raw.allowed !== "boolean" || typeof raw.score !== "number") {
       throw new BridgeError("rid", "/v1/risk/evaluate", "invalid-response");
     }
@@ -122,11 +122,13 @@ export class RocksoulDesktopBridge {
 
   async acquireWorktreeLease(repo: string, branch: string): Promise<WorktreeLease> {
     const path = "/leases";
-    const raw = await this.request("sandbox", path, "POST", { repo, branch });
-    if (typeof raw.leaseId !== "string" || typeof raw.path !== "string" || typeof raw.expiresAt !== "string") {
+    const raw = await this.request("sandbox", path, "POST", { ownerId: repo, project: repo, branch, exclusive: true });
+    const lease = isRecord(raw.lease) ? raw.lease : raw;
+    const leasePath = typeof lease.worktreePath === "string" ? lease.worktreePath : lease.path;
+    if (typeof lease.leaseId !== "string" || typeof leasePath !== "string" || typeof lease.expiresAt !== "string") {
       throw new BridgeError("sandbox", path, "invalid-response");
     }
-    return { leaseId: raw.leaseId, path: raw.path, expiresAt: raw.expiresAt };
+    return { leaseId: lease.leaseId, path: leasePath, expiresAt: lease.expiresAt };
   }
 
   async releaseWorktreeLease(leaseId: string): Promise<void> {
@@ -136,11 +138,18 @@ export class RocksoulDesktopBridge {
 
   async execInSandbox(input: SandboxExecRequest): Promise<SandboxExecResult> {
     const path = "/exec";
-    const raw = await this.request("sandbox", path, "POST", input);
-    if (typeof raw.exitCode !== "number" || typeof raw.stdout !== "string" || typeof raw.stderr !== "string") {
+    const raw = await this.request("sandbox", path, "POST", {
+      leaseId: input.leaseId ?? "",
+      fencingToken: input.fencingToken ?? 0,
+      command: input.args ? [input.command, ...input.args] : [input.command],
+      ...(input.cwd !== undefined ? { cwd: input.cwd } : {}),
+      ...(input.timeoutMs !== undefined ? { timeoutMs: input.timeoutMs } : {}),
+    });
+    const result = isRecord(raw.result) ? raw.result : raw;
+    if (typeof result.exitCode !== "number" || typeof result.stdout !== "string" || typeof result.stderr !== "string") {
       throw new BridgeError("sandbox", path, "invalid-response");
     }
-    return { exitCode: raw.exitCode, stdout: raw.stdout, stderr: raw.stderr };
+    return { exitCode: result.exitCode, stdout: result.stdout, stderr: result.stderr };
   }
 
   async listMcpTools(): Promise<McpTool[]> {
@@ -202,13 +211,14 @@ export class RocksoulDesktopBridge {
   async undoCheckpoint(leaseId: string): Promise<CheckpointUndo> {
     const path = `/leases/${encodeURIComponent(leaseId)}/undo`;
     const raw = await this.request("sandbox", path, "POST");
-    if (typeof raw.checkpointId !== "string" || typeof raw.label !== "string") throw new BridgeError("sandbox", path, "invalid-response");
-    return { checkpointId: raw.checkpointId, label: raw.label };
+    const result = isRecord(raw.result) ? raw.result : raw;
+    if (typeof result.checkpointId !== "string" || typeof result.label !== "string") throw new BridgeError("sandbox", path, "invalid-response");
+    return { checkpointId: result.checkpointId, label: result.label };
   }
 
   async submitApproval(challengeId: string, decision: "approve" | "deny"): Promise<ApprovalReceipt> {
     const path = `/v1/approvals/${encodeURIComponent(challengeId)}`;
-    const raw = await this.request("gateway", path, "POST", { decision });
+    const raw = await this.request("core", path, "POST", { decision });
     if (typeof raw.challengeId !== "string" || (raw.status !== "approved" && raw.status !== "denied")) {
       throw new BridgeError("gateway", path, "invalid-response");
     }
