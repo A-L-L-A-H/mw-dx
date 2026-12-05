@@ -6,7 +6,9 @@
  * newline-delimited / Content-Length framing conventions as
  * `@moonwitness/ai-mcp` (`serveAiMcpStdio`).
  */
-import { isRecord } from '@moonwitness/types';
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 import { listMoonWitnessModels, describeMoonWitnessModel } from './catalog.js';
 import { queryMoonWitnessModel, countMoonWitnessModel } from './query.js';
 import { summarizeTaskos } from './taskos.js';
@@ -229,6 +231,10 @@ export class MoonWitnessMcpServer {
               name: tool.name,
               description: tool.description,
               inputSchema: tool.inputSchema,
+              riskTier: tool.riskTier,
+              readOnly: tool.readOnly,
+              idempotent: tool.idempotent,
+              requiredCapability: tool.requiredCapability,
               annotations: {
                 riskTier: tool.riskTier,
                 readOnly: tool.readOnly,

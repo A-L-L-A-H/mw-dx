@@ -1,0 +1,21 @@
+{
+  "mode": "daemon",
+  "platform": "win32",
+  "arch": "x64",
+  "binarySizeMB": 16.93,
+  "coldStartP50ms": 397.88,
+  "coldStartP95ms": 397.88,
+  "coldStartRuns": 1,
+  "coldStartFailures": 0,
+  "rssIdleMB": 332.38,
+  "rssSamples": [
+    322.99,
+    332.75,
+    332.38
+  ],
+  "idleMs": 0,
+  "timestamp": "2026-12-04T12:38:57.313Z",
+  "gitCommit": "7bbb471c2b1f0c93d2bf38a015b7fae340a00d93",
+  "skipped": false,
+  "valid": true
+}

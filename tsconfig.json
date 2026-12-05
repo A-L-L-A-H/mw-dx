@@ -1,8 +1,33 @@
 {
   "compilerOptions": {
-    "target": "ESNext", "module": "ESNext", "moduleResolution": "bundler",
-    "strict": true, "noUncheckedIndexedAccess": true, "noEmit": true,
-    "skipLibCheck": true, "types": ["bun"]
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["bun"]
   },
-  "include": ["src", "tests"]
+  "include": [
+    "src/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/lib/**/*.ts",
+    "scripts/**/*.ts",
+    "packages/dx-contracts/src/**/*.ts",
+    "packages/dx-contracts/tests/**/*.ts",
+    "packages/dx-contracts/test/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "packages/mcp-moonwitness",
+    "scripts/benchmark.ts",
+    "scripts/check-budgets.ts",
+    "scripts/lib/bench-utils.ts"
+  ]
 }

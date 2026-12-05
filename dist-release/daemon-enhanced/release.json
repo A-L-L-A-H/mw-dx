@@ -1,0 +1,47 @@
+{
+  "profile": "daemon-enhanced",
+  "cargoFeatures": [
+    "daemon-enhanced"
+  ],
+  "packageName": "mw-dx",
+  "version": "0.1.0",
+  "identifier": "id.moonwitness.dx",
+  "platforms": [
+    {
+      "platform": "windows",
+      "arch": "x86_64",
+      "target": "windows-x86_64",
+      "artifact": "mw-dx_0.1.0_x64-setup.daemon-enhanced.nsis.zip",
+      "binary": "apps/desktop/src-tauri/target/release/mw-dx.exe"
+    },
+    {
+      "platform": "linux",
+      "arch": "x86_64",
+      "target": "linux-x86_64",
+      "artifact": "mw-dx_0.1.0_amd64.daemon-enhanced.AppImage.tar.gz",
+      "binary": "apps/desktop/src-tauri/target/release/mw-dx"
+    },
+    {
+      "platform": "darwin",
+      "arch": "aarch64",
+      "target": "darwin-aarch64",
+      "artifact": "mw-dx_0.1.0_aarch64.daemon-enhanced.app.tar.gz",
+      "binary": "apps/desktop/src-tauri/target/release/mw-dx"
+    }
+  ],
+  "featureSpecificOutputs": [
+    "mw-dx_0.1.0_x64-setup.daemon-enhanced.nsis.zip",
+    "mw-dx_0.1.0_amd64.daemon-enhanced.AppImage.tar.gz",
+    "mw-dx_0.1.0_aarch64.daemon-enhanced.app.tar.gz"
+  ],
+  "featureOutputs": [
+    "mw-dx_0.1.0_x64-setup.daemon-enhanced.nsis.zip",
+    "mw-dx_0.1.0_amd64.daemon-enhanced.AppImage.tar.gz",
+    "mw-dx_0.1.0_aarch64.daemon-enhanced.app.tar.gz"
+  ],
+  "credentialsIncluded": false,
+  "localSnapshotsIncluded": false,
+  "artifact": "mw-dx_0.1.0_x64-setup.daemon-enhanced.nsis.zip",
+  "sha256": "f1951c9c035bdf8d4923283fef13233bedfbff899a448f46eecfbb683da068bb",
+  "sizeBytes": 18249216
+}

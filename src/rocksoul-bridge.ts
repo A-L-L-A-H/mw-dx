@@ -41,7 +41,7 @@ export interface FleetSnapshot {
 }
 export interface RiskRequest { action: string; target?: string; context?: JsonObject }
 export interface RiskVerdict { allowed: boolean; score: number; reason?: string }
-export interface WorktreeLease { leaseId: string; path: string; expiresAt: string }
+export interface WorktreeLease { leaseId: string; path: string; expiresAt: string; fencingToken?: number }
 export interface SandboxExecRequest { command: string; args?: string[]; cwd?: string; timeoutMs?: number; leaseId?: string; fencingToken?: number }
 export interface SandboxExecResult { exitCode: number; stdout: string; stderr: string }
 export interface McpTool { name: string; description?: string; inputSchema?: JsonObject }
@@ -128,12 +128,15 @@ export class RocksoulDesktopBridge {
     if (typeof lease.leaseId !== "string" || typeof leasePath !== "string" || typeof lease.expiresAt !== "string") {
       throw new BridgeError("sandbox", path, "invalid-response");
     }
-    return { leaseId: lease.leaseId, path: leasePath, expiresAt: lease.expiresAt };
+    const fencingToken = typeof lease.fencingToken === "number" && Number.isSafeInteger(lease.fencingToken) && lease.fencingToken > 0
+      ? lease.fencingToken
+      : undefined;
+    return { leaseId: lease.leaseId, path: leasePath, expiresAt: lease.expiresAt, fencingToken };
   }
 
-  async releaseWorktreeLease(leaseId: string): Promise<void> {
+  async releaseWorktreeLease(leaseId: string, fencingToken?: number): Promise<void> {
     const path = `/leases/${encodeURIComponent(leaseId)}`;
-    await this.request("sandbox", path, "DELETE");
+    await this.request("sandbox", path, "DELETE", fencingToken === undefined ? undefined : { fencingToken });
   }
 
   async execInSandbox(input: SandboxExecRequest): Promise<SandboxExecResult> {
@@ -208,9 +211,9 @@ export class RocksoulDesktopBridge {
     return { id: raw.id, title: raw.title, mode: raw.mode, messageCount: raw.messageCount };
   }
 
-  async undoCheckpoint(leaseId: string): Promise<CheckpointUndo> {
+  async undoCheckpoint(leaseId: string, fencingToken?: number): Promise<CheckpointUndo> {
     const path = `/leases/${encodeURIComponent(leaseId)}/undo`;
-    const raw = await this.request("sandbox", path, "POST");
+    const raw = await this.request("sandbox", path, "POST", fencingToken === undefined ? undefined : { fencingToken });
     const result = isRecord(raw.result) ? raw.result : raw;
     if (typeof result.checkpointId !== "string" || typeof result.label !== "string") throw new BridgeError("sandbox", path, "invalid-response");
     return { checkpointId: result.checkpointId, label: result.label };

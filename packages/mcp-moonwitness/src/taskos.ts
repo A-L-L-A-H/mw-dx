@@ -1,6 +1,6 @@
 /**
  * Summarize `docs/tasks/tasks.json` (format `moonwitness-tasks/v2`).
- * Read-only file parsing — no database access, no mutation.
+ * Read-only file parsing â€” no database access, no mutation.
  */
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -68,13 +68,14 @@ function tally(
 
 function sortedRecord(record: Record<string, number>): Record<string, number> {
   const sorted: Record<string, number> = {};
-  for (const key of Object.keys(record).sort()) sorted[key] = record[key];
+  for (const key of Object.keys(record).sort()) sorted[key] = record[key] ?? 0;
   return sorted;
 }
 
 export async function summarizeTaskos(filePath?: string): Promise<TaskosSummary> {
   const resolved = resolveTasksFilePath(filePath);
-  const raw = JSON.parse(await readFile(resolved, 'utf8')) as RawTasksFile;
+  const parsed: unknown = JSON.parse(await readFile(resolved, 'utf8'));
+  const raw: RawTasksFile = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed as RawTasksFile : {};
   const tasks = Array.isArray(raw.tasks) ? (raw.tasks as RawTask[]) : [];
 
   return {

@@ -1,0 +1,17 @@
+{
+  "name": "@moonwitness/agent-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Risk-gated Plan-TaskOS wave runtime: one-way spec verification, worktree leases, events, and Merkle proof collection.",
+  "type": "module",
+  "main": "src/agent-runtime.ts",
+  "exports": {
+    ".": "./src/agent-runtime.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "bun test test/agent-runtime.test.ts",
+    "typecheck": "bun run --bun tsc --strict --noUncheckedIndexedAccess --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck --noEmit src/agent-runtime.ts test/agent-runtime.test.ts"
+  },
+  "engines": { "bun": "^1.0.0" }
+}

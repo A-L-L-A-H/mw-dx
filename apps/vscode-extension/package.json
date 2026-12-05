@@ -1,8 +1,9 @@
 {
-  "name": "@moonwitness/vscode-antigravity-extension",
+  "name": "moonwitness-vscode-antigravity-extension",
   "displayName": "MoonWitness TaskOS & Board (HTTP-Only)",
   "description": "HTTP-only VS Code and Antigravity extension for live .plan TaskOS tree and mw-dock Board feed.",
   "version": "1.0.0-rc.1",
+  "publisher": "moonwitness",
   "private": false,
   "type": "module",
   "engines": {
@@ -11,21 +12,25 @@
   },
   "main": "./dist/extension.js",
   "scripts": {
+    "test": "bun test test/extension.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "vscode:prepublish": "npm run build"
   },
   "activationEvents": [
+    "onStartupFinished",
     "workspaceContains:.plan",
     "onView:moonwitness.taskosTree",
-    "onView:moonwitness.boardFeed"
+    "onView:moonwitness.boardFeed",
+    "onCommand:moonwitness.refreshTaskosTree",
+    "onCommand:moonwitness.refreshBoardFeed"
   ],
   "contributes": {
     "viewsContainers": {
       "activitybar": [
         {
           "id": "moonwitness",
-          "title": "MoonWitness",
-          "icon": "media/icon.svg"
+          "title": "MoonWitness"
         }
       ]
     },
@@ -50,10 +55,37 @@
         "command": "moonwitness.refreshBoardFeed",
         "title": "MoonWitness: Refresh Board Feed"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "MoonWitness",
+      "properties": {
+        "moonwitness.mwDockUrl": {
+          "type": "string",
+          "format": "uri",
+          "default": "http://127.0.0.1:4550",
+          "description": "Base URL for the local mw-dock HTTP feed.",
+          "scope": "window"
+        },
+        "moonwitness.rocksoulCoreUrl": {
+          "type": "string",
+          "format": "uri",
+          "default": "http://127.0.0.1:4550",
+          "description": "Base URL for the local Rocksoul core HTTP surface.",
+          "scope": "window"
+        }
+      }
+    }
   },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
   "dependencies": {},
   "devDependencies": {
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^4.1.1",
     "typescript": "~5.7.3"
   }
 }

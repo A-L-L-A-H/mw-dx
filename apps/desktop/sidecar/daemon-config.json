@@ -1,0 +1,14 @@
+{
+  "protocolVersion": "2025.12",
+  "allowRemoteEndpoints": false,
+  "timeoutMs": 5000,
+  "healthPath": "/health",
+  "endpoints": {
+    "gateway": "http://127.0.0.1:4510",
+    "core": "http://127.0.0.1:4520",
+    "mcp": "http://127.0.0.1:4530",
+    "sandbox": "http://127.0.0.1:4540",
+    "rid": "http://127.0.0.1:4480",
+    "taskos": "http://127.0.0.1:4550"
+  }
+}

@@ -1,0 +1,33 @@
+﻿[package]
+name = "mw-dx"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+
+[features]
+baseline = ["tauri/custom-protocol"]
+daemon-enhanced = [
+  "baseline",
+  "dep:tauri-plugin-shell",
+  "dep:tauri-plugin-process",
+  "dep:tauri-plugin-fs",
+  "dep:tauri-plugin-dialog",
+  "dep:tauri-plugin-opener",
+  "dep:tauri-plugin-updater",
+  "dep:tauri-plugin-notification",
+]
+
+[dependencies]
+tauri = { version = "2.13", default-features = true, features = [] }
+serde_json = "1"
+tauri-plugin-shell = { version = "2.6", optional = true }
+tauri-plugin-process = { version = "2.4", optional = true }
+tauri-plugin-fs = { version = "2.8", optional = true }
+tauri-plugin-dialog = { version = "2.6", optional = true }
+tauri-plugin-opener = { version = "2.7", optional = true }
+tauri-plugin-updater = { version = "2.9", optional = true }
+tauri-plugin-notification = { version = "2.8", optional = true }
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+

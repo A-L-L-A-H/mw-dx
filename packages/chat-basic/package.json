@@ -1,0 +1,17 @@
+{
+  "name": "@moonwitness/chat-basic",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Direct Ollama and OpenAI-compatible HTTP chat provider. No daemon required.",
+  "type": "module",
+  "main": "src/chat.ts",
+  "exports": {
+    ".": "./src/chat.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "bun test test/chat.test.ts",
+    "typecheck": "bun run --bun tsc --noEmit -p ../../tsconfig.json"
+  },
+  "engines": { "bun": "^1.0.0" }
+}

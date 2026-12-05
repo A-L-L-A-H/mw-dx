@@ -130,6 +130,21 @@ describe('MoonWitnessMcpServer protocol', () => {
 });
 
 describe('tool descriptor invariants', () => {
+  it('exposes top-level policy metadata compatible with @moonwitness/mcp-host', async () => {
+    const server = new MoonWitnessMcpServer();
+    const response = await server.handleRequest({ jsonrpc: '2.0', id: 100, method: 'tools/list' });
+    const tools = (response.result as { tools: Array<Record<string, unknown>> }).tools;
+    for (const tool of tools) {
+      expect(typeof tool['name']).toBe('string');
+      expect(tool['riskTier']).toBe('R0');
+      expect(tool['readOnly']).toBe(true);
+      expect(tool['idempotent']).toBe(true);
+      expect(typeof tool['requiredCapability']).toBe('string');
+      expect((tool['inputSchema'] as { type: string }).type).toBe('object');
+      expect(tool['annotations']).toBeDefined();
+    }
+  });
+
   it('declares every tool read-only, R0, idempotent, capability-gated', () => {
     expect(MOONWITNESS_MCP_TOOLS.length).toBeGreaterThanOrEqual(4);
     for (const tool of MOONWITNESS_MCP_TOOLS) {

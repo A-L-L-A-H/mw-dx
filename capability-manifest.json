@@ -1,0 +1,19 @@
+﻿{
+  "protocolVersion": "2025.12",
+  "modules": [
+    {
+      "protocolVersion": "2025.12",
+      "id": "mw-dx.core",
+      "version": "1.0.0",
+      "provides": ["core.eventbus"],
+      "requires": [],
+      "requiresDaemon": [],
+      "configSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "entryPoint": "./src/index.ts"
+    }
+  ]
+}

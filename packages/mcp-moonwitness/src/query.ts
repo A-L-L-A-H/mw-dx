@@ -1,12 +1,11 @@
 /**
- * Read-only query layer over MoonWitness ORM models.
+ * Provider-neutral read-only query layer.
  *
- * HARD BOUNDARIES (enforced by scripts/check-addon-agent-boundary.mjs):
- * - NO INSERT / UPDATE / DELETE SQL and no ORM mutation calls.
- * - Fields with kind === 'password' and field names matching
- *   /password|secret|token|hash/i are stripped from every result row.
+ * This module defines no ORM imports or model constructors. A host may register
+ * a local read-only repository provider; otherwise unknown models fail safely.
+ * Passwords and secret-named fields are always redacted before rows are returned.
  */
-import { Registry, type BaseModel } from '@moonwitness/orm';
+import { getMoonWitnessCatalogModelFields } from './catalog.js';
 
 const SECRET_FIELD_PATTERN = /password|secret|token|hash/iu;
 
@@ -23,6 +22,27 @@ export interface QueryResult {
   readonly truncated: boolean;
 }
 
+export interface MoonWitnessReadRepository {
+  readonly count: (modelName: string) => Promise<number>;
+  readonly query: (
+    modelName: string,
+    options: { readonly limit: number; readonly offset: number; readonly fields?: readonly string[] }
+  ) => Promise<readonly Record<string, unknown>[] | undefined | null>;
+  readonly getFields?: (modelName: string) => Readonly<Record<string, unknown>> | undefined;
+}
+
+let repository: MoonWitnessReadRepository | null = null;
+
+/** Register an existing local read-only repository provider. */
+export function registerMoonWitnessReadRepository(provider: MoonWitnessReadRepository): void {
+  repository = provider;
+}
+
+/** Remove the currently registered repository provider. */
+export function unregisterMoonWitnessReadRepository(): void {
+  repository = null;
+}
+
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
@@ -31,6 +51,7 @@ export function isForbiddenFieldName(fieldName: string): boolean {
 }
 
 function isPasswordField(fieldName: string, field: unknown): boolean {
+  void fieldName;
   return (
     typeof field === 'object' &&
     field !== null &&
@@ -39,20 +60,16 @@ function isPasswordField(fieldName: string, field: unknown): boolean {
   );
 }
 
-/** Strip secret-bearing keys from a row using field metadata plus name denylist. */
+/** Strip secret-bearing keys from a row using catalog metadata plus name denylist. */
 export function redactRow(
   modelName: string,
   row: Record<string, unknown>
 ): Record<string, unknown> {
-  const model = Registry.has(modelName)
-    ? (Registry.get(modelName) as typeof BaseModel & {
-        readonly fields?: Readonly<Record<string, unknown>>;
-      })
-    : undefined;
-  const modelFields = model?.fields ?? {};
+  const modelFields =
+    repository?.getFields?.(modelName) ?? getMoonWitnessCatalogModelFields(modelName) ?? {};
   const redacted: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
-    if (SECRET_FIELD_PATTERN.test(key)) continue;
+    if (isForbiddenFieldName(key)) continue;
     if (isPasswordField(key, modelFields[key])) continue;
     redacted[key] = value;
   }
@@ -63,50 +80,34 @@ export async function queryMoonWitnessModel(
   modelName: string,
   options: QueryOptions = {}
 ): Promise<QueryResult> {
-  const limit = Math.min(Math.max(options.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
-  const offset = Math.max(options.offset ?? 0, 0);
-
-  const model = Registry.get(modelName) as unknown as {
-    readonly fields?: Readonly<Record<string, unknown>>;
-    query(): {
-      where(filter: Record<string, unknown>): unknown;
-    };
-  };
-  if (!model || typeof model.query !== 'function') {
-    throw new Error(`Model '${modelName}' does not expose a read-only query() API`);
+  if (!repository) {
+    throw new Error(`Model '${modelName}' does not expose a read-only repository API`);
   }
 
-  const requestedFields = options.fields?.filter((field) => !SECRET_FIELD_PATTERN.test(field));
+  const limit = Math.min(Math.max(options.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+  const offset = Math.max(options.offset ?? 0, 0);
+  const requestedFields = options.fields?.filter((field) => !isForbiddenFieldName(field));
   const total = await countMoonWitnessModel(modelName);
-  const qb = model.query() as unknown as {
-    limit: (n: number) => {
-      offset: (n: number) => {
-        select: (...columns: string[]) => Promise<Record<string, unknown>[]>;
-      };
-    };
-  };
   const rows =
-    (await qb
-      .limit(limit)
-      .offset(offset)
-      .select(...(requestedFields && requestedFields.length > 0 ? requestedFields : []))) ?? [];
+    (await repository.query(modelName, {
+      limit,
+      offset,
+      fields:
+        requestedFields && requestedFields.length > 0 ? requestedFields : undefined,
+    })) ?? [];
 
   return {
     modelName,
-    rows: rows.map((row: Record<string, unknown>) => redactRow(modelName, row)),
+    rows: rows.map((row) => redactRow(modelName, row)),
     total,
     truncated: total > offset + rows.length,
   };
 }
 
 export async function countMoonWitnessModel(modelName: string): Promise<number> {
-  const model = Registry.get(modelName) as unknown as {
-    query(): {
-      count: (...args: unknown[]) => Promise<unknown>;
-    };
-  };
-  const result = await model.query().count('* as total');
-  const first = Array.isArray(result) ? result[0] : result;
-  const total = (first as { total?: unknown } | undefined)?.total;
-  return typeof total === 'number' ? total : Number(total ?? 0);
+  if (!repository) {
+    throw new Error(`Model '${modelName}' does not expose a read-only repository API`);
+  }
+  const total = await repository.count(modelName);
+  return Number.isFinite(total) ? Math.max(0, Math.trunc(total)) : 0;
 }

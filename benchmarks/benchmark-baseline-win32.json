@@ -1,0 +1,21 @@
+{
+  "mode": "baseline",
+  "platform": "win32",
+  "arch": "x64",
+  "binarySizeMB": 17.4,
+  "coldStartP50ms": 414.29,
+  "coldStartP95ms": 1338.56,
+  "coldStartRuns": 10,
+  "coldStartFailures": 0,
+  "rssIdleMB": 344.64,
+  "rssSamples": [
+    341.52,
+    344.64,
+    358.74
+  ],
+  "idleMs": 5000,
+  "timestamp": "2026-12-05T02:58:32.565Z",
+  "gitCommit": "7bbb471c2b1f0c93d2bf38a015b7fae340a00d93",
+  "skipped": false,
+  "valid": true
+}

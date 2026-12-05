@@ -5,19 +5,28 @@
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
-    "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "test": "bun test tests packages/dx-contracts/test",
+    "typecheck": "bun run --bun tsc --noEmit",
+    "benchmark": "bun run scripts/benchmark.ts",
+    "check-zero-orm": "bun run scripts/check-zero-orm-imports.mjs",
+    "validate-contracts": "bun test packages/dx-contracts/test",
+    "desktop-build-baseline": "cargo build --release --features baseline --manifest-path apps/desktop/src-tauri/Cargo.toml",
+    "desktop-build-daemon": "cargo build --release --features daemon-enhanced --manifest-path apps/desktop/src-tauri/Cargo.toml"
   },
   "dependencies": {
-    "@moonwitness/types": "^1.0.0-rc.1",
-    "@moonwitness/orm": "^1.0.0-rc.1",
-    "@moonwitness/plan-taskos": "^1.0.0-rc.1"
+    "@moonwitness/orm": "workspace:*",
+    "@moonwitness/plan-taskos": "workspace:*",
+    "@moonwitness/types": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2"
+    "typescript": "~5.7.3"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "../mw-taskos",
+    "../mw-dock/packages/orm",
+    "../mw-dock/packages/types"
   ]
 }

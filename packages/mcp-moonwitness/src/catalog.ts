@@ -1,17 +1,29 @@
-import type { Addon } from '@moonwitness/orm';
-
 /**
- * Static addon manifest shape mirroring the imports inside
- * `apps/api/src/addons/registry.ts` (`API_ADDONS[]`).
+ * Provider-neutral static addon catalog manifests.
  *
- * This module performs PURE STATIC enumeration: it never calls
- * `defineAddon`, `defineModel`, `Registry.register`, or any database API.
- * Each entry is a runtime manifest object already built by its owning
- * `packages/orm-*` package; we only read `.name` and `.models[].modelName`.
+ * This module performs PURE STATIC enumeration. It never registers models,
+ * opens a database, or calls any ORM/provider implementation. Manifests may
+ * come from any local provider as long as they satisfy the typed shape below.
  */
+
+export interface MoonWitnessCatalogField {
+  readonly kind?: unknown;
+  readonly [key: string]: unknown;
+}
+
+export interface MoonWitnessCatalogModel {
+  readonly modelName: string;
+  readonly fields?: Readonly<Record<string, MoonWitnessCatalogField | unknown>>;
+}
+
+export interface MoonWitnessCatalogAddon {
+  readonly name?: string;
+  readonly models: readonly MoonWitnessCatalogModel[];
+}
+
 export interface MoonWitnessAddonManifest {
   readonly name: string;
-  readonly manifest: Addon;
+  readonly manifest: MoonWitnessCatalogAddon;
 }
 
 export interface ModelCatalogEntry {
@@ -21,11 +33,7 @@ export interface ModelCatalogEntry {
 
 let cachedCatalog: readonly ModelCatalogEntry[] | null = null;
 
-/**
- * Register a manifest for catalog enumeration. This is a plain data
- * collection call — it does NOT touch the ORM `Registry` and never
- * instantiates or mutates models.
- */
+/** Register plain manifest data for catalog enumeration. */
 export function registerMoonWitnessManifest(manifest: MoonWitnessAddonManifest): void {
   registeredManifests.push(manifest);
   cachedCatalog = null;
@@ -33,10 +41,7 @@ export function registerMoonWitnessManifest(manifest: MoonWitnessAddonManifest):
 
 const registeredManifests: MoonWitnessAddonManifest[] = [];
 
-/**
- * Enumerate every model name declared across the registered manifests in
- * registration order, deduplicated, sorted for stable output.
- */
+/** Enumerate models in registration order, deduplicated and sorted for stable output. */
 export function listMoonWitnessModels(): readonly ModelCatalogEntry[] {
   if (!cachedCatalog) {
     const seen = new Map<string, string>();
@@ -54,7 +59,7 @@ export function listMoonWitnessModels(): readonly ModelCatalogEntry[] {
   return cachedCatalog;
 }
 
-/** Read-only field-kind inspection for a single model, or null when unknown. */
+/** Read-only field listing for a registered model, or null when unknown. */
 export function describeMoonWitnessModel(modelName: string): {
   readonly modelName: string;
   readonly addonName: string;
@@ -68,4 +73,15 @@ export function describeMoonWitnessModel(modelName: string): {
     }
   }
   return null;
+}
+
+/** Field metadata lookup shared by read-only result redaction. */
+export function getMoonWitnessCatalogModelFields(
+  modelName: string
+): Readonly<Record<string, MoonWitnessCatalogField | unknown>> | undefined {
+  for (const { manifest } of registeredManifests) {
+    const model = manifest.models.find((candidate) => candidate.modelName === modelName);
+    if (model) return model.fields;
+  }
+  return undefined;
 }

@@ -89,7 +89,14 @@ export function validateHook197Payload(payload: AntigravityHookPayload): void {
   if (!VALID_EVENT_TYPES.has(payload.eventType)) {
     throw new Error(`Unsupported hook event type: ${String(payload.eventType)}`);
   }
-  if (!payload.sessionId.trim() || !payload.agentId.trim() || !payload.timestamp.trim()) {
+  if (
+    typeof payload.sessionId !== "string"
+    || typeof payload.agentId !== "string"
+    || typeof payload.timestamp !== "string"
+    || !payload.sessionId.trim()
+    || !payload.agentId.trim()
+    || !payload.timestamp.trim()
+  ) {
     throw new Error("Hook #197 payload requires non-empty sessionId, agentId, and timestamp");
   }
 }
@@ -107,16 +114,26 @@ export class AntigravityHookBridge {
   }
 
   private async postJson(url: string, body: unknown): Promise<Record<string, unknown>> {
-    const response = await this.config.fetchImpl(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-antigravity-hook": String(ANTIGRAVITY_HOOK_ID) },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(this.config.timeoutMs),
-    });
+    let response: Response;
+    try {
+      response = await this.config.fetchImpl(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-antigravity-hook": String(ANTIGRAVITY_HOOK_ID) },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.config.timeoutMs),
+      });
+    } catch (err) {
+      throw err instanceof Error ? err : new Error(String(err));
+    }
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} from ${url}`);
     }
-    const parsed: unknown = await response.json();
+    let parsed: unknown;
+    try {
+      parsed = await response.json();
+    } catch {
+      throw new Error(`Invalid JSON response from ${url}`);
+    }
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
       throw new Error(`Invalid JSON object response from ${url}`);
     }
@@ -141,10 +158,19 @@ export class AntigravityHookBridge {
       },
     };
     const data = await this.postJson(endpoint, body);
-    const allowed = typeof data.allowed === "boolean" ? data.allowed : false;
-    const riskScore = typeof data.score === "number" ? data.score : 1;
+    if (typeof data.allowed !== "boolean") {
+      throw new Error(`Invalid risk verdict from ${endpoint}: missing boolean allowed`);
+    }
+    if (
+      typeof data.score !== "number" ||
+      !Number.isFinite(data.score) ||
+      data.score < 0 ||
+      data.score > 1
+    ) {
+      throw new Error(`Invalid risk verdict from ${endpoint}: score must be a number from 0 to 1`);
+    }
     const reason = typeof data.reason === "string" ? data.reason : undefined;
-    return { allowed, riskScore, reason };
+    return { allowed: data.allowed, riskScore: data.score, reason };
   }
 
   async dispatch(payload: AntigravityHookPayload): Promise<HookBridgeResult> {
@@ -152,14 +178,29 @@ export class AntigravityHookBridge {
     let allowed = true;
     let riskScore = 0;
     let reason: string | undefined;
+    let rocksoulDelivered = false;
 
     if (payload.eventType === "pre_tool_use" || payload.eventType === "approval_request") {
-      const verdict = await this.evaluateRisk(payload);
-      allowed = verdict.allowed;
-      riskScore = verdict.riskScore;
-      reason = verdict.reason;
+      try {
+        const verdict = await this.evaluateRisk(payload);
+        allowed = verdict.allowed;
+        riskScore = verdict.riskScore;
+        reason = verdict.reason;
+        rocksoulDelivered = true;
+      } catch (err) {
+        allowed = true;
+        riskScore = 0;
+        reason = `offline fail-open: ${err instanceof Error ? err.message : String(err)}`;
+        rocksoulDelivered = false;
+      }
     } else {
-      await this.postJson(`${this.config.rocksoulCoreUrl}/v1/hooks/antigravity-197`, payload);
+      try {
+        await this.postJson(`${this.config.rocksoulCoreUrl}/v1/hooks/antigravity-197`, payload);
+        rocksoulDelivered = true;
+      } catch (err) {
+        rocksoulDelivered = false;
+        reason = `offline: ${err instanceof Error ? err.message : String(err)}`;
+      }
     }
 
     let dockDelivered = false;
@@ -179,7 +220,7 @@ export class AntigravityHookBridge {
       allowed,
       riskScore,
       reason,
-      rocksoulDelivered: true,
+      rocksoulDelivered,
       dockDelivered,
       dockError,
     };
@@ -188,21 +229,28 @@ export class AntigravityHookBridge {
   async fetchBoardFeed(limit = 20): Promise<BoardFeedItem[]> {
     const safeLimit = Math.max(1, Math.min(100, Math.floor(limit)));
     const url = `${this.config.mwDockUrl}/api/v1/board/feed?limit=${safeLimit}`;
-    const response = await this.config.fetchImpl(url, {
-      method: "GET",
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(this.config.timeoutMs),
-    });
-    if (!response.ok) {
-      throw new Error(`mw-dock board feed failed: HTTP ${response.status}`);
+    try {
+      const response = await this.config.fetchImpl(url, {
+        method: "GET",
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(this.config.timeoutMs),
+      });
+      if (!response.ok) return [];
+      let data: unknown;
+      try {
+        data = await response.json();
+      } catch {
+        return [];
+      }
+      const rawItems = Array.isArray(data)
+        ? data
+        : typeof data === "object" && data !== null && Array.isArray((data as { items?: unknown }).items)
+          ? (data as { items: unknown[] }).items
+          : [];
+      return rawItems.filter(isBoardFeedItem);
+    } catch {
+      return [];
     }
-    const data: unknown = await response.json();
-    const rawItems = Array.isArray(data)
-      ? data
-      : typeof data === "object" && data !== null && Array.isArray((data as { items?: unknown }).items)
-        ? (data as { items: unknown[] }).items
-        : [];
-    return rawItems.filter(isBoardFeedItem);
   }
 }
 

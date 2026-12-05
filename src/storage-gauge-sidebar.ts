@@ -72,7 +72,21 @@ export function parseMwWwAuditOutput(rawJson: string): StorageAuditReport {
   }
 
   const drives: StorageDriveMetric[] = parsed.drives.map((entry: unknown) => {
-    if (!isRecord(entry) || typeof entry.drive !== "string" || typeof entry.total !== "number" || typeof entry.free !== "number") {
+    if (
+      !isRecord(entry) ||
+      typeof entry.drive !== "string" ||
+      entry.drive.trim().length === 0 ||
+      typeof entry.total !== "number" ||
+      !Number.isFinite(entry.total) ||
+      typeof entry.free !== "number" ||
+      !Number.isFinite(entry.free)
+    ) {
+      throw new Error("mw-ww-cli drive entry malformed");
+    }
+    if (entry.usedPct !== undefined && (typeof entry.usedPct !== "number" || !Number.isFinite(entry.usedPct))) {
+      throw new Error("mw-ww-cli drive entry malformed");
+    }
+    if (entry.status !== undefined && entry.status !== "ok" && entry.status !== "warn" && entry.status !== "critical") {
       throw new Error("mw-ww-cli drive entry malformed");
     }
     const status = entry.status === "critical" || entry.status === "warn" ? entry.status : "ok";
@@ -87,7 +101,22 @@ export function parseMwWwAuditOutput(rawJson: string): StorageAuditReport {
   });
 
   const targets: StorageCleanTarget[] = parsed.targets.map((entry: unknown) => {
-    if (!isRecord(entry) || typeof entry.path !== "string" || typeof entry.bytes !== "number") {
+    if (
+      !isRecord(entry) ||
+      typeof entry.path !== "string" ||
+      entry.path.trim().length === 0 ||
+      typeof entry.bytes !== "number" ||
+      !Number.isFinite(entry.bytes)
+    ) {
+      throw new Error("mw-ww-cli target entry malformed");
+    }
+    if (entry.fileCount !== undefined && (typeof entry.fileCount !== "number" || !Number.isFinite(entry.fileCount))) {
+      throw new Error("mw-ww-cli target entry malformed");
+    }
+    if (entry.depth !== undefined && (typeof entry.depth !== "number" || !Number.isFinite(entry.depth))) {
+      throw new Error("mw-ww-cli target entry malformed");
+    }
+    if (entry.safety !== undefined && entry.safety !== "safe" && entry.safety !== "caution" && entry.safety !== "protected") {
       throw new Error("mw-ww-cli target entry malformed");
     }
     const safety = entry.safety === "safe" || entry.safety === "protected" ? entry.safety : "caution";
@@ -101,6 +130,16 @@ export function parseMwWwAuditOutput(rawJson: string): StorageAuditReport {
       depth: typeof entry.depth === "number" ? entry.depth : 0,
     };
   });
+
+  if (typeof parsed.safeBytes === "number" && !Number.isFinite(parsed.safeBytes)) {
+    throw new Error("mw-ww-cli audit payload malformed");
+  }
+  if (typeof parsed.cautionBytes === "number" && !Number.isFinite(parsed.cautionBytes)) {
+    throw new Error("mw-ww-cli audit payload malformed");
+  }
+  if (typeof parsed.criticalDrives === "number" && !Number.isFinite(parsed.criticalDrives)) {
+    throw new Error("mw-ww-cli audit payload malformed");
+  }
 
   return {
     drives,
@@ -119,7 +158,18 @@ export function parseMwWwDryRunOutput(rawJson: string): DryRunSweepResult {
   } catch {
     throw new Error("mw-ww-cli clean-safe output is not valid JSON");
   }
-  if (!isRecord(parsed) || typeof parsed.dryRun !== "boolean" || typeof parsed.freedBytes !== "number") {
+  if (
+    !isRecord(parsed) ||
+    typeof parsed.dryRun !== "boolean" ||
+    typeof parsed.freedBytes !== "number" ||
+    !Number.isFinite(parsed.freedBytes)
+  ) {
+    throw new Error("mw-ww-cli clean-safe payload malformed");
+  }
+  if (typeof parsed.deletedFiles === "number" && !Number.isFinite(parsed.deletedFiles)) {
+    throw new Error("mw-ww-cli clean-safe payload malformed");
+  }
+  if (typeof parsed.skippedBusy === "number" && !Number.isFinite(parsed.skippedBusy)) {
     throw new Error("mw-ww-cli clean-safe payload malformed");
   }
   return {
@@ -168,9 +218,28 @@ export class SidebarStorageGaugeController {
   }
 
   async refreshGauge(): Promise<SidebarStorageGaugeModel> {
-    const res = await this.runner(["--audit", "--json"]);
+    let res: { exitCode: number; stdout: string; stderr: string };
+    try {
+      res = await this.runner(["--audit", "--json"]);
+    } catch (err) {
+      return buildSidebarStorageGaugeModel({
+        drives: [],
+        targets: [],
+        safeBytes: 0,
+        cautionBytes: 0,
+        criticalDrives: 0,
+        generatedAt: new Date().toISOString(),
+      }, this.preferredDrive);
+    }
     if (res.exitCode !== 0) {
-      throw new Error(`mw-ww-cli --audit failed (exit ${res.exitCode}): ${res.stderr.trim()}`);
+      return buildSidebarStorageGaugeModel({
+        drives: [],
+        targets: [],
+        safeBytes: 0,
+        cautionBytes: 0,
+        criticalDrives: 0,
+        generatedAt: new Date().toISOString(),
+      }, this.preferredDrive);
     }
     const report = parseMwWwAuditOutput(res.stdout);
     return buildSidebarStorageGaugeModel(report, this.preferredDrive);
@@ -181,9 +250,31 @@ export class SidebarStorageGaugeController {
     if (customPath && customPath.trim().length > 0) {
       args.push("--path", customPath.trim());
     }
-    const res = await this.runner(args);
+    let res: { exitCode: number; stdout: string; stderr: string };
+    try {
+      res = await this.runner(args);
+    } catch (err) {
+      return {
+        paths: [],
+        dryRun: true,
+        freedBytes: 0,
+        deletedFiles: 0,
+        skippedBusy: 0,
+        errors: [`mw-ww-cli unavailable: ${err instanceof Error ? err.message : String(err)}`],
+        recordId: "",
+      };
+    }
     if (res.exitCode !== 0) {
-      throw new Error(`mw-ww-cli --clean-safe --dry-run failed (exit ${res.exitCode}): ${res.stderr.trim()}`);
+      const detail = res.stderr.trim();
+      return {
+        paths: [],
+        dryRun: true,
+        freedBytes: 0,
+        deletedFiles: 0,
+        skippedBusy: 0,
+        errors: [detail || `mw-ww-cli --clean-safe --dry-run failed (exit ${res.exitCode})`],
+        recordId: "",
+      };
     }
     const parsed = parseMwWwDryRunOutput(res.stdout);
     if (!parsed.dryRun) {

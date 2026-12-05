@@ -1,0 +1,27 @@
+{
+  "name": "@moonwitness/editor",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "exports": {
+    ".": "./src/editor.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "bun test test/editor.test.ts",
+    "typecheck": "bun run --bun tsc --noEmit -p ../../tsconfig.json"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@lezer/common": "^1.5.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "~5.7.3"
+  }
+}

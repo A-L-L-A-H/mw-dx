@@ -1,0 +1,17 @@
+{
+  "name": "@moonwitness/mcp-host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Dependency-free MCP host: tool discovery, JSON-RPC dispatch, fail-closed policy metadata, HTTP + stdio adapters. No external MCP libraries.",
+  "type": "module",
+  "main": "src/mcp-host.ts",
+  "exports": {
+    ".": "./src/mcp-host.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "bun test test/mcp-host.test.ts",
+    "typecheck": "bun run --bun tsc --noEmit -p ../../tsconfig.json"
+  },
+  "engines": { "bun": "^1.0.0" }
+}

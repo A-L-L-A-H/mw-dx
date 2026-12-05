@@ -1,10 +1,12 @@
 /**
  * Newline-delimited JSON-RPC 2.0 stdio transport for the MoonWitness MCP
  * server, modeled on `serveAiMcpStdio` in `@moonwitness/ai-mcp` (which
- * supports both NDJSON and Content-Length framing — here we implement
+ * supports both NDJSON and Content-Length framing â€” here we implement
  * both for host compatibility).
  */
-import { isRecord } from '@moonwitness/types';
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 import type {
   MoonWitnessMcpServer,
   MoonWitnessMcpRequest,
@@ -82,7 +84,7 @@ export function serveMoonWitnessStdio(
     }
 
     const response = await server.handleRequest(parsed as unknown as MoonWitnessMcpRequest);
-    if (Object.hasOwn(parsed, 'id')) {
+    if (Object.prototype.hasOwnProperty.call(parsed, 'id')) {
       writeResponse(response, framing);
     }
   };
@@ -90,7 +92,7 @@ export function serveMoonWitnessStdio(
   const processBuffer = (): void => {
     while (buffer.length > 0) {
       let start = 0;
-      while (start < buffer.length && (buffer[start] === 0x0d || buffer[start] === 0x0a)) start++;
+      while (start < buffer.length && ((buffer[start] ?? 0) === 0x0d || (buffer[start] ?? 0) === 0x0a)) start++;
       if (start > 0) buffer = buffer.subarray(start);
       if (buffer.length === 0) break;
 
@@ -111,7 +113,7 @@ export function serveMoonWitnessStdio(
           buffer = buffer.subarray(headerEnd + sepLen);
           continue;
         }
-        const contentLength = Number(match[1]);
+        const contentLength = Number(match[1] ?? 0);
         const totalLength = headerEnd + sepLen + contentLength;
         if (buffer.length < totalLength) break;
 

@@ -1,0 +1,75 @@
+name: Phase 0 Performance Gate
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: phase0-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    name: benchmark (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2.0" --locked
+      - name: Install Linux WebKit deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libssl-dev libgtk-3-dev
+      - name: Build baseline
+        run: cargo build --release --features baseline --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Benchmark baseline
+        run: bun run scripts/benchmark.ts --mode=baseline --runs=50 --out=benchmarks
+      - name: Check baseline budgets
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) baseline_file="benchmarks/benchmark-baseline-win32.json" ;;
+            macOS) baseline_file="benchmarks/benchmark-baseline-darwin.json" ;;
+            Linux) baseline_file="benchmarks/benchmark-baseline-linux.json" ;;
+            *) echo "Unsupported runner OS: $RUNNER_OS"; exit 1 ;;
+          esac
+          if [ ! -f "$baseline_file" ]; then
+            echo "Matching baseline benchmark file missing: $baseline_file"
+            exit 1
+          fi
+          bun run scripts/check-budgets.ts --baseline --file="$baseline_file"
+      - name: Build daemon-enhanced
+        run: cargo build --release --features daemon-enhanced --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Benchmark daemon-enhanced
+        run: bun run scripts/benchmark.ts --mode=daemon --runs=30 --out=benchmarks
+      - name: Check daemon budgets
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) daemon_file="benchmarks/benchmark-daemon-win32.json" ;;
+            macOS) daemon_file="benchmarks/benchmark-daemon-darwin.json" ;;
+            Linux) daemon_file="benchmarks/benchmark-daemon-linux.json" ;;
+            *) echo "Unsupported runner OS: $RUNNER_OS"; exit 1 ;;
+          esac
+          if [ ! -f "$daemon_file" ]; then
+            echo "Matching daemon benchmark file missing: $daemon_file"
+            exit 1
+          fi
+          bun run scripts/check-budgets.ts --daemon --file="$daemon_file"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-${{ matrix.os }}
+          path: benchmarks/
